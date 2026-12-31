@@ -6,7 +6,7 @@ import {
   AlertTriangle, CheckCircle2, Activity, Zap, ShieldCheck,
   ChevronDown, Menu, X, RefreshCw, TrendingDown,
   CircleDollarSign, Sparkles, TrendingUp, ShieldAlert,
-  ClipboardCheck, Info, History
+  ClipboardCheck, Info
 } from "lucide-react";
 
 import {
@@ -15,8 +15,9 @@ import {
 } from "recharts";
 
 import "./index.css";
+import "./aws-empty-state.css";
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
 const chartColors = [
   "#8b5cf6", "#06b6d4", "#22c55e", "#f59e0b", "#64748b"
@@ -37,10 +38,6 @@ function App() {
   const [workflowSummary, setWorkflowSummary] = useState({});
   const [actionLoading, setActionLoading] = useState("");
   const [workflowError, setWorkflowError] = useState("");
-  const [auditHistory, setAuditHistory] = useState([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [historyError, setHistoryError] = useState("");
-  const [historyFilter, setHistoryFilter] = useState("ALL");
 
   // ------------------------------------------------
   // LOAD BACKEND DATA
@@ -86,7 +83,7 @@ function App() {
           : optimizationData.workflows ?? []
       );
       setWorkflowSummary(optimizationData.summary ?? optimizationData.counts ?? {});
-      setWorkflowError("");
+      setWorkflowError("`);
 
       setDashboard(dashboardData);
 
@@ -171,47 +168,12 @@ function App() {
     loadData();
   }, []);
 
-
-  // ------------------------------------------------
-  // LOAD OPTIMIZATION AUDIT HISTORY
-  // ------------------------------------------------
-
-  async function loadAuditHistory() {
-    setHistoryLoading(true);
-    setHistoryError("");
-
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/optimization/history?limit=500`
-      );
-
-      if (!response.ok) {
-        throw new Error("The audit history API returned an error.");
-      }
-
-      const data = await response.json();
-      setAuditHistory(Array.isArray(data.history) ? data.history : []);
-    } catch (error) {
-      console.error("Audit history could not be loaded:", error);
-      setHistoryError(
-        error.message || "Unable to load optimization audit history."
-      );
-    } finally {
-      setHistoryLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    if (active === "Optimization History") {
-      loadAuditHistory();
-    }
-  }, [active]);
-
   // ------------------------------------------------
   // CALCULATED VALUES
   // ------------------------------------------------
 
-  const totalCost = dashboard?.total_monthly_cost ?? 0;
+  const awsConnected = dashboard?.aws_connected === true;
+  const totalCost = dashboard?.total_monthly_cost ?? null;
 
   const potentialSavings = recommendations.reduce(
     (sum, item) => sum + item.saving, 0
@@ -226,8 +188,7 @@ function App() {
     { label: "Cost Analytics", icon: Wallet },
     { label: "Resources", icon: Server },
     { label: "AI Recommendations", icon: BrainCircuit },
-    { label: "Optimization", icon: Zap },
-    { label: "Optimization History", icon: History }
+    { label: "Optimization", icon: Zap }
   ];
 
   const filteredResources = resources.filter(resource =>
@@ -269,8 +230,6 @@ function App() {
           : workflowData.workflows ?? []
       );
       setWorkflowSummary(workflowData.summary ?? workflowData.counts ?? {});
-      // Keep the audit page current after an approval, simulation or rollback.
-      await loadAuditHistory();
     } catch (error) {
       console.error("Optimization workflow action failed:", error);
       setWorkflowError(error.message || "Unable to complete optimization action.");
@@ -293,7 +252,7 @@ function App() {
   }
 
   function RiskBadge({ risk }) {
-    const normalized = (risk ?? "Unknown").toLowerCase();
+    const normalized = (risk ?? "Unknown`).toLowerCase();
 
     return (
       <span className={`risk-badge risk-${normalized}`}>
@@ -574,7 +533,7 @@ function App() {
         </div>
 
         <div className="spending-chart">
-          {trend.length > 0 ? (
+          {awsConnected && trend.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={trend}>
                 <defs>
@@ -626,7 +585,7 @@ function App() {
               </AreaChart>
             </ResponsiveContainer>
           ) : (
-            <p className="empty-row">Loading spending data...</p>
+            <p className="empty-row">Connect AWS to view real spending data.</p>
           )}
         </div>
       </div>
@@ -660,7 +619,7 @@ function App() {
         </div>
 
         <div className="donut-wrap">
-          {services.length > 0 ? (
+          {awsConnected && services.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -689,7 +648,7 @@ function App() {
               </PieChart>
             </ResponsiveContainer>
           ) : (
-            <p className="empty-row">Loading service data...</p>
+            <p className="empty-row">Connect AWS to view service costs.</p>
           )}
 
           <div className="donut-center">
@@ -712,8 +671,8 @@ function App() {
             </div>
           ))}
 
-          {services.length === 0 && (
-            <p>No service data available.</p>
+          {(!awsConnected || services.length === 0) && (
+            <p>Connect AWS to view service costs.</p>
           )}
         </div>
       </div>
@@ -736,16 +695,16 @@ function App() {
           </div>
 
           <h2>
-            {dashboard
-              ? `$${totalCost.toLocaleString("en-US")}`
-              : "..."}
+            {awsConnected && totalCost !== null
+              ? `$${Number(totalCost).toLocaleString("en-US")}`
+              : "N/A"}
           </h2>
 
           <div className="stat-foot">
             <span className="negative">
-              <ArrowUpRight size={14} /> Demo data
+              <ArrowUpRight size={14} /> {awsConnected ? "Live AWS" : "Not connected"}
             </span>
-            <span>monthly resource cost</span>
+            <span>AWS billing data</span>
           </div>
 
           <div className="stat-progress">
@@ -764,11 +723,10 @@ function App() {
           </div>
 
           <h2>
-            ${potentialSavings.toLocaleString("en-US", {
+            {awsConnected ? `$${potentialSavings.toLocaleString("en-US", {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2
-            })}
-            <small>/mo</small>
+            })}/mo` : "N/A"}
           </h2>
 
           <div className="stat-foot">
@@ -792,7 +750,7 @@ function App() {
             </div>
           </div>
 
-          <h2>{dashboard?.total_resources ?? "..."}</h2>
+          <h2>{awsConnected ? (dashboard?.total_resources ?? 0) : "0"}</h2>
 
           <div className="stat-foot">
             <span className="positive">
@@ -815,7 +773,7 @@ function App() {
             </div>
           </div>
 
-          <h2>{recommendations.length}</h2>
+          <h2>{awsConnected ? recommendations.length : "0"}</h2>
 
           <div className="stat-foot">
             <span className="negative">Action recommended</span>
@@ -837,6 +795,10 @@ function App() {
   function OverviewPage() {
     return (
       <>
+        <div className="aws-connect-banner">
+          <div><strong>AWS account not connected</strong><p>CloudSentinel is not receiving live AWS data yet. Billing, resources, forecasts and savings remain unavailable until you connect an account.</p></div>
+          <span>NOT CONNECTED</span>
+        </div>
         <StatsCards />
 
         <section className="charts-grid">
@@ -928,16 +890,15 @@ function App() {
 
         <div className="stat-foot" style={{ padding: "0 20px 18px" }}>
           <span className="positive">
-            {resources.length} resources loaded
+            {awsConnected ? resources.length : 0} resources loaded
           </span>
-          <span> · Backend data</span>
+          <span> · {awsConnected ? "AWS data" : "AWS not connected"}</span>
         </div>
 
         <div className="demo-notice">
           <Activity size={17} />
           <span>
-            Resource Intelligence 3.0 evaluates CPU, memory, network,
-            disk activity and usage patterns. Metrics are simulated.
+            AWS is not connected. Resource inventory and utilization will appear here after you connect an AWS account.
           </span>
         </div>
 
@@ -1016,9 +977,9 @@ function App() {
             </div>
 
             <h2>
-              {current !== undefined
+              {awsConnected && current !== null && current !== undefined
                 ? `$${Number(current).toFixed(2)}`
-                : "..."}
+                : "N/A"}
             </h2>
 
             <div className="stat-extra">
@@ -1035,9 +996,9 @@ function App() {
             </div>
 
             <h2>
-              {forecast !== undefined
+              {awsConnected && forecast !== null && forecast !== undefined
                 ? `$${Number(forecast).toFixed(2)}`
-                : "..."}
+                : "N/A"}
             </h2>
 
             <div className="stat-extra">
@@ -1332,251 +1293,7 @@ function App() {
   }
 
   // ------------------------------------------------
-  // OPTIMIZATION HISTORY AND AUDIT LOGS PAGE
-  // ------------------------------------------------
-
-  function OptimizationHistoryPage() {
-    const filteredHistory = auditHistory.filter(item =>
-      historyFilter === "ALL" || item.event_type === historyFilter
-    );
-
-    const approvalCount = auditHistory.filter(
-      item => item.event_type === "APPROVAL"
-    ).length;
-    const simulationCount = auditHistory.filter(
-      item => item.event_type === "SIMULATION"
-    ).length;
-    const rollbackCount = auditHistory.filter(
-      item => item.event_type === "ROLLBACK"
-    ).length;
-
-    const formatAuditDate = value => {
-      if (!value) return "Date unavailable";
-      const date = new Date(value);
-      return Number.isNaN(date.getTime())
-        ? value
-        : date.toLocaleString();
-    };
-
-    const eventPresentation = {
-      APPROVAL: { label: "Approval", icon: CheckCircle2, className: "healthy" },
-      SIMULATION: { label: "Simulation", icon: Zap, className: "under" },
-      ROLLBACK: { label: "Rollback", icon: RefreshCw, className: "idle" }
-    };
-
-    const historyCardStyle = {
-      background: "var(--card-bg, #151b28)",
-      border: "1px solid var(--border-color, #293244)",
-      borderRadius: "12px",
-      padding: "18px",
-      minWidth: 0
-    };
-
-    return (
-      <>
-        <section className="stats-grid">
-          <div className="stat-card">
-            <div className="stat-top">
-              <span>Total audit events</span>
-              <div className="stat-icon purple"><History /></div>
-            </div>
-            <h2>{auditHistory.length}</h2>
-            <div className="stat-extra">Recorded workflow activities</div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-top">
-              <span>Approvals</span>
-              <div className="stat-icon green"><CheckCircle2 /></div>
-            </div>
-            <h2>{approvalCount}</h2>
-            <div className="stat-extra">Administrator approval events</div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-top">
-              <span>Simulations</span>
-              <div className="stat-icon blue"><Zap /></div>
-            </div>
-            <h2>{simulationCount}</h2>
-            <div className="stat-extra">Cost impact simulations</div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-top">
-              <span>Rollbacks</span>
-              <div className="stat-icon orange"><RefreshCw /></div>
-            </div>
-            <h2>{rollbackCount}</h2>
-            <div className="stat-extra">Simulation rollback events</div>
-          </div>
-        </section>
-
-        <section className="panel resources-panel">
-          <div className="panel-heading resource-heading">
-            <div>
-              <div className="ai-heading">
-                <div className="ai-icon"><History size={19} /></div>
-                <h3>Optimization audit trail</h3>
-              </div>
-              <p>Chronological record of approvals, simulations and rollbacks.</p>
-            </div>
-
-            <div className="resource-actions">
-              <select
-                value={historyFilter}
-                onChange={event => setHistoryFilter(event.target.value)}
-                aria-label="Filter audit history by event type"
-                style={{
-                  background: "#151b28",
-                  color: "inherit",
-                  border: "1px solid #30394b",
-                  borderRadius: "8px",
-                  padding: "10px 12px"
-                }}
-              >
-                <option value="ALL">All events</option>
-                <option value="APPROVAL">Approvals</option>
-                <option value="SIMULATION">Simulations</option>
-                <option value="ROLLBACK">Rollbacks</option>
-              </select>
-
-              <button
-                className="refresh-button"
-                onClick={loadAuditHistory}
-                disabled={historyLoading}
-              >
-                <RefreshCw size={16} />
-                {historyLoading ? "Refreshing..." : "Refresh history"}
-              </button>
-            </div>
-          </div>
-
-          <div className="demo-notice">
-            <ShieldCheck size={17} />
-            <span>
-              Audit events are stored in the local SQLite database. They record
-              simulated workflow activity only; no real AWS resources are changed.
-            </span>
-          </div>
-
-          {historyError && (
-            <div className="workflow-error">
-              <AlertTriangle size={16} />
-              <span>{historyError}</span>
-              <button className="refresh-button" onClick={loadAuditHistory}>
-                Try again
-              </button>
-            </div>
-          )}
-
-          {historyLoading && auditHistory.length === 0 && !historyError && (
-            <div className="empty-row">Loading optimization history...</div>
-          )}
-
-          {!historyLoading && !historyError && auditHistory.length === 0 && (
-            <div className="empty-row" style={{ padding: "44px 20px" }}>
-              <History size={30} />
-              <h3>No audit events yet</h3>
-              <p>Approve an optimization, run a simulation or roll one back to create the first record.</p>
-            </div>
-          )}
-
-          {auditHistory.length > 0 && (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>RESOURCE</th>
-                    <th>EVENT</th>
-                    <th>STATUS CHANGE</th>
-                    <th>EST. MONTHLY SAVINGS</th>
-                    <th>DATE &amp; TIME</th>
-                    <th>DETAILS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredHistory.map(item => {
-                    const presentation = eventPresentation[item.event_type] ?? {
-                      label: item.event_type ?? "Event",
-                      icon: Info,
-                      className: "under"
-                    };
-                    const EventIcon = presentation.icon;
-
-                    return (
-                      <tr key={item.id}>
-                        <td>
-                          <div className="resource-name">
-                            <div className="resource-icon"><Server size={16} /></div>
-                            <div>
-                              <strong>{item.resource_name}</strong>
-                              <small>{item.resource_id}</small>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`status ${presentation.className}`}>
-                            <EventIcon size={13} /> {presentation.label}
-                          </span>
-                        </td>
-                        <td>
-                          <span>{item.previous_status || "—"}</span>
-                          <br />
-                          <strong>{item.new_status}</strong>
-                        </td>
-                        <td className="cost-cell">
-                          ${Number(item.estimated_monthly_savings ?? 0).toFixed(2)}
-                        </td>
-                        <td>{formatAuditDate(item.created_at)}</td>
-                        <td>
-                          <details>
-                            <summary style={{ cursor: "pointer" }}>View details</summary>
-                            <p style={{ minWidth: "180px", whiteSpace: "normal" }}>
-                              {item.description}
-                            </p>
-                            {item.details && Object.keys(item.details).length > 0 && (
-                              <pre style={{
-                                whiteSpace: "pre-wrap",
-                                overflowWrap: "anywhere",
-                                fontSize: "11px",
-                                color: "#9ba8bd"
-                              }}>
-                                {JSON.stringify(item.details, null, 2)}
-                              </pre>
-                            )}
-                          </details>
-                        </td>
-                      </tr>
-                    );
-                  })}
-
-                  {filteredHistory.length === 0 && (
-                    <tr>
-                      <td colSpan="6" className="empty-row">
-                        No events match this filter.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        <div className="demo-notice">
-          <Info size={17} />
-          <span>
-            Savings shown here are estimates from the demo analysis rules, not
-            verified cost reductions or actual AWS billing results.
-          </span>
-        </div>
-      </>
-    );
-  }
-
-  // ------------------------------------------------
-  // SETTINGS PAGE
+    // SETTINGS PAGE
   // ------------------------------------------------
 
   function SettingsPage() {
@@ -1597,7 +1314,7 @@ function App() {
               "Python FastAPI backend connection configured."}
           </p>
 
-          <p>Backend URL: {API_BASE_URL}</p>
+          <p>Backend URL: http://127.0.0.1:8000</p>
           <p>Environment: Simulated AWS demo</p>
           <p>Intelligence engine: Explainable multi-metric rule-based analysis</p>
 
@@ -1777,8 +1494,6 @@ function App() {
                   ? "Explore cloud expenditure, service costs and estimated forecasts."
                   : active === "Optimization"
                   ? "Review recommendations before taking optimization actions."
-                  : active === "Optimization History"
-                  ? "Review previous approvals, simulations and rollback audit records."
                   : active === "Settings"
                   ? "Manage your CloudSentinel AI demo workspace."
                   : "Monitor infrastructure spending, discover inefficiencies and optimize cloud costs."}
@@ -1817,7 +1532,6 @@ function App() {
           {active === "AI Recommendations" && <RecommendationsPage />}
           {active === "Cost Analytics" && <AnalyticsPage />}
           {active === "Optimization" && <OptimizationPage />}
-          {active === "Optimization History" && <OptimizationHistoryPage />}
           {active === "Settings" && <SettingsPage />}
 
           <footer className="footer">
